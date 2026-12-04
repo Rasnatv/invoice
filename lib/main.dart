@@ -11,8 +11,6 @@ import 'widgets/appsnackbar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Portrait off: allow landscape only
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);

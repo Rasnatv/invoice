@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +12,9 @@ import '../../bloc/salemanbloc/estimatedetail/estimate_detail_state.dart';
 import '../../bloc/salemanbloc/estimatedetail/estimatedetail_bloc.dart';
 import '../../models/salesmanmodels/estimatedetail.model.dart';
 import '../../widgets/owner_estimateshimmer.dart';
+import '../owner/owner_estimateupdation.dart';
 import '../owner/ownerdespatchsheet.dart';
+import '../../bloc/ownerbloc/estimatedetail/ownerviewestimatedetail_bloc.dart'; // OwnerEstimateDetailBloc
 
 class SalesmanEstimateDetailsScreen extends StatefulWidget {
   const SalesmanEstimateDetailsScreen({super.key, required this.id});
@@ -85,9 +88,23 @@ class _EstimateDetailsViewState extends State<_EstimateDetailsView>
     return estimate.createdByDetails.roleLabel.trim().toLowerCase() == 'owner';
   }
 
+  /// True once the bill has been sent to dispatch / delivered.
+  /// Uses "contains" so variants like "Despatched", "dispatched_to_site"
+  /// or "Delivered" are all caught.
   bool _isDelivered(EstimateDetailModel estimate) {
     final s = estimate.status.trim().toLowerCase();
-    return s == 'delivered' || s == 'despatched' || s == 'dispatched';
+    return s.contains('dispatch') ||
+        s.contains('despatch') ||
+        s.contains('deliver');
+  }
+
+  /// Edit is shown for every estimate that is not approved (including
+  /// pending approval). It is hidden only once the bill is dispatched
+  /// or delivered.
+  bool _canEdit(EstimateDetailModel estimate) {
+    if (estimate.isApproved) return false;
+    if (_isDelivered(estimate)) return false;
+    return true;
   }
 
   void _openDespatchSheet(
@@ -102,6 +119,28 @@ class _EstimateDetailsViewState extends State<_EstimateDetailsView>
       // Pop this screen too, returning to the screen that opened it
       // (e.g. Approved Bills) instead of the dashboard.
       Navigator.of(context).pop(true);
+    }
+  }
+
+  /// Opens the shared update screen for the salesman.
+  /// The update screen reads OwnerEstimateDetailBloc from the context, so a
+  /// fresh bloc is provided for it here. When it pops with `true` (saved),
+  /// this screen reloads the estimate.
+  Future<void> _openUpdateScreen(
+      BuildContext context, EstimateDetailModel estimate) async {
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BlocProvider(
+          // ASSUMPTION: OwnerEstimateDetailBloc has a no-argument constructor.
+          // If yours needs arguments (or an initial event), change it here.
+          create: (_) => OwnerEstimateDetailBloc(),
+          child: OwnerEstimateUpdateScreen(detail: estimate),
+        ),
+      ),
+    );
+
+    if (updated == true && mounted) {
+      _bloc.add(EstimateDetailRequested(widget.id));
     }
   }
 
@@ -317,8 +356,13 @@ class _EstimateDetailsViewState extends State<_EstimateDetailsView>
                       ),
                     ),
                   ),
+                  // Approved & not yet delivered -> Send to Dispatch
                   if (estimate.isApproved && !_isDelivered(estimate))
-                    _buildBottomBar(context, estimate),
+                    _buildBottomBar(context, estimate)
+                  // Still pending -> Edit Estimate
+                  // (hidden once approved, dispatched, delivered, etc.)
+                  else if (_canEdit(estimate))
+                    _buildEditBar(context, estimate),
                 ],
               );
             },
@@ -329,8 +373,39 @@ class _EstimateDetailsViewState extends State<_EstimateDetailsView>
   }
 
   // ---------------------------------------------------------------------
-  // Bottom bar (same container as the owner screen)
+  // Bottom bars (same container as the owner screen)
   // ---------------------------------------------------------------------
+
+  /// "Edit Estimate" bar, shown only while the estimate is still pending.
+  Widget _buildEditBar(BuildContext context, EstimateDetailModel estimate) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(Responsive.w(20), Responsive.h(10),
+            Responsive.w(20), Responsive.h(14)),
+        child: SizedBox(
+          width: double.infinity,
+          height: Responsive.h(48),
+          child: ElevatedButton.icon(
+            onPressed: () => _openUpdateScreen(context, estimate),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text('Edit Estimate',
+                style: AppTextStyles.bodyBold(color: Colors.white)),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildBottomBar(BuildContext context, EstimateDetailModel estimate) {
     return Container(
@@ -354,7 +429,7 @@ class _EstimateDetailsViewState extends State<_EstimateDetailsView>
                   borderRadius: BorderRadius.circular(14)),
             ),
             icon: const Icon(Icons.local_shipping_outlined, size: 18),
-            label: Text('Send to Dispatch ',
+            label: Text('Send to Dispatch',
                 style: AppTextStyles.bodyBold(color: Colors.white)),
           ),
         ),
