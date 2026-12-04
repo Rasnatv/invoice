@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../core/network/tokenstorage.dart';
@@ -13,9 +14,10 @@ class OnboardingScreen extends StatelessWidget {
   Future<void> _goNext(BuildContext context) async {
     await TokenStorage.setOnboardingSeen();
     if (!context.mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
+    // Navigator.of(context).pushReplacement(
+    //   MaterialPageRoute(builder: (_) => const LoginScreen()),
+    // );
+    context.go('/login');
   }
 
   @override

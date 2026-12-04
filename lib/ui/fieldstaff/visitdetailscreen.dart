@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:tileshop/ui/no%20internetconnection/no_connection.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -260,23 +261,44 @@ class _FieldStaffVisitDetailScreenState extends State<FieldStaffVisitDetailScree
           ],
         ),
         body: BlocConsumer<SiteVisitBloc, SiteVisitState>(
+          // listenWhen: (prev, curr) =>
+          // curr.actionStatus != prev.actionStatus &&
+          //     (curr.actionStatus == SiteVisitActionStatus.success ||
+          //         curr.actionStatus == SiteVisitActionStatus.failure),
+          // listener: (context, state) {
+          //   if (state.actionStatus == SiteVisitActionStatus.success) {
+          //     Navigator.of(context).pop();
+          //     AppSnackbar.success(state.actionMessage ?? 'Visit deleted');
+          //     context.read<SiteVisitBloc>().add(const ResetSiteVisitActionStatus());
+          //   } else if (state.actionStatus == SiteVisitActionStatus.failure) {
+          //     AppSnackbar.error(state.actionMessage ?? 'Something went wrong');
+          //     if (state.actionUnauthorized) {
+          //       Navigator.of(context).popUntil((route) => route.isFirst);
+          //     }
+          //     context.read<SiteVisitBloc>().add(const ResetSiteVisitActionStatus());
+          //   }
+          // },
           listenWhen: (prev, curr) =>
           curr.actionStatus != prev.actionStatus &&
+              ModalRoute.of(context)?.isCurrent == true && // only the top screen reacts
               (curr.actionStatus == SiteVisitActionStatus.success ||
                   curr.actionStatus == SiteVisitActionStatus.failure),
           listener: (context, state) {
             if (state.actionStatus == SiteVisitActionStatus.success) {
-              Navigator.of(context).pop();
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
               AppSnackbar.success(state.actionMessage ?? 'Visit deleted');
               context.read<SiteVisitBloc>().add(const ResetSiteVisitActionStatus());
             } else if (state.actionStatus == SiteVisitActionStatus.failure) {
               AppSnackbar.error(state.actionMessage ?? 'Something went wrong');
               if (state.actionUnauthorized) {
-                Navigator.of(context).popUntil((route) => route.isFirst);
+                context.go('/login');
               }
               context.read<SiteVisitBloc>().add(const ResetSiteVisitActionStatus());
             }
           },
+
           builder: (context, state) {
             if (state.isDetailLoading && state.detail == null) {
               return const Center(child: CircularProgressIndicator());
